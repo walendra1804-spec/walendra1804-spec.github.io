@@ -1,15 +1,15 @@
 ---
 title: "Terabox Stream: A Native Mac App for Streaming, Saving and Downloading Terabox Share Links"
-description: "An open-source SwiftUI app that opens a Terabox share link as a file tree, streams video and audio inside the app, saves links as small .tblink files to stream later, and downloads with resume. This is the full logbook: every wall we hit (400141 need verify, expiring links, fake MP3s, 403 hotlinking, videos that stopped at 30 seconds, a fix that made everything slow, throttled downloads) and how each one was solved."
+description: "An open-source SwiftUI app that opens a Terabox share link as a file tree, streams video and audio inside the app, saves links as small .tblink files to stream later, and downloads with resume. This is the full logbook: every wall we hit (400141 need verify, expiring links, fake MP3s, 403 hotlinking, videos that stopped at 30 seconds, a fix that made everything slow, throttled downloads, and fast video downloads by packing the HLS stream into an MP4 without ffmpeg) and how each one was solved."
 date: 2026-11-07 20:00:00 +0700
 tags: [macos, swift, swiftui, avplayer, hls, terabox, streaming, reverse-engineering, open-source, troubleshooting]
 ---
 
 *Setup: MacBook with Apple Silicon, macOS 26.5, Xcode 26.5, Swift 6 with strict concurrency. The app needs macOS 26. It started as a 1,000-line Python script and grew into a 5,600-line SwiftUI app over about four days.*
 
-**[Download Terabox Stream 1.1 for Mac](/downloads/Terabox-Stream-1.1-macOS.zip)**. Read [Download and install](#download-and-install) first, because macOS blocks the first launch. The full source is in [Terabox-Stream-1.1-source.zip](/downloads/Terabox-Stream-1.1-source.zip) under the MIT license.
+**[Download Terabox Stream 1.2 for Mac](/downloads/Terabox-Stream-1.2-macOS.zip)**. Read [Download and install](#download-and-install) first, because macOS blocks the first launch. The full source is in [Terabox-Stream-1.2-source.zip](/downloads/Terabox-Stream-1.2-source.zip) under the MIT license.
 
-*Updated 2026-11-08 for version 1.1: videos start right away again, a chosen quality falls back to other qualities, and big files download over 8 connections. The logbook entries #13 to #15 cover how those were found.*
+*Updated 2026-11-28 for version 1.2: videos now download in seconds, as the streaming version packed into an MP4, instead of crawling at 15–30 KB/s. Logbook entry #16 covers how that was found, including a wrong guess on the way. Version 1.1 (2026-11-08) made videos start right away again, added a quality fallback and parallel downloads (#13 to #15).*
 
 ![Terabox Stream showing a small test share as a file tree, with folders, an MP3 and a Live Photo](/assets/terabox-stream/tree.png)
 
@@ -66,9 +66,20 @@ The default library is `~/Terabox Stream/Perpustakaan`. You can move it in Setti
 
 ### Downloads
 
-Files download one at a time, each with its own progress bar. A file over 4 MB is split into 4 MB pieces that download over 8 connections at once, because Terabox limits the speed of each connection on a free account. Finished pieces are recorded in a small `.part.json` next to the `.part` file, so a stopped download carries on where it left off. A file that is already complete is skipped. The default folder is `~/Downloads/Terabox`.
+Files download one at a time, each with its own progress bar, and can be stopped and resumed. A file that is already complete is skipped. The default folder is `~/Downloads/Terabox`.
 
-Even so, big files download slowly on a free account (see [#15](#15-downloading-a-500-mb-file-at-30-kbs)). For big videos, saving them to the library is usually the better choice: it takes no disk space, and they stream almost as if they were already on your Mac.
+**Videos have two modes.** Pick one with the **Video: Cepat / File Asli** button on the Downloads page, or **File › Unduhan Video** (Video downloads):
+
+| Mode | What you get | Speed on a free account |
+|---|---|---|
+| **Cepat** (Fast, the default) | The streaming version: Terabox's own 720p, 480p or 360p transcode, the same picture you watch in the app, saved as `<name> (480p).mp4` | An 85 MB video took **12 seconds** and came out as 8.3 MB at 480p |
+| **File Asli** (Original file) | The original file, byte for byte, at full quality | About 15–60 KB/s in total, so that same video takes 45–90 minutes |
+
+A video that is already downloading in original mode has a **Versi Cepat** (Fast version) button on its row. It stops the slow download, keeps its `.part` file so you can finish it later, and fetches the fast version instead. If the fast version can't be used for a file (for example, the stream is encrypted or still being prepared), the app says why and downloads the original.
+
+Files that aren't videos, and videos in original mode, are split into 4 MB pieces that download over 8 connections at once. Finished pieces are recorded in a small `.part.json` next to the `.part` file, so a stopped download carries on where it left off.
+
+If you only want to watch, saving to the library is still the easiest: it takes no disk space, and the video streams almost as if it were already on your Mac.
 
 ### Account
 
@@ -313,6 +324,73 @@ So it wasn't an old copy. There was an old Debug build from the first day that S
 
 **Lesson:** more connections only help up to the server's next limit. Sometimes the best fix for a slow download is not to download.
 
+> **Changed in 1.2:** videos no longer go through this path by default. See [#16](#16-an-85-mb-video-at-1020-kbs-and-the-path-terabox-doesnt-throttle).
+
+### 16. An 85 MB video at 10–20 KB/s, and the path Terabox doesn't throttle
+
+**Symptom:** an ordinary 85 MB MP4 downloaded at 10–20 KB/s, even with the 8 connections from #15. The log showed the parallel path was in use:
+
+```
+unduh paralel: 21 potongan, 21 tersisa, 8 koneksi
+```
+
+(parallel download: 21 pieces, 21 left, 8 connections.) After 29 minutes, the `.part.json` file listed 13 of 21 pieces finished: about 31 KB/s on average. Measured with `nettop` over 20 seconds while the app downloaded on its own, it got **15 KB/s**.
+
+**What we measured:** a small Python script, using the same API as the app, fetched the same file two ways at the same moment:
+
+| Path | Server | Speed |
+|---|---|---|
+| Original file (`dlink`), 1 connection | `kul-ddata.terabox.app` | 31.0 KB/s |
+| Streaming segments (HLS 480p), one by one | `kul-vdata.terabox.app` | 2,714–3,433 KB/s per segment |
+
+So the streaming path was about 100 times faster. One thing looked odd: my single script connection got 31 KB/s, while the app's 8 connections together also got about 31 KB/s.
+
+**What didn't work (a wrong guess):** I guessed that Terabox limits each download link, since all 8 of the app's connections share one link. I predicted that 2 connections on one link would total about 31 KB/s, and 2 connections on 2 different links about 62 KB/s. The test said otherwise:
+
+| Test | Each connection | Total |
+|---|---|---|
+| 2 connections, the same link | 24.7 and 16.6 KB/s | 41.3 KB/s |
+| 2 connections, 2 different links | 10.3 and 8.3 KB/s | 18.6 KB/s |
+
+Different links were slower, not faster, so the guess was wrong. My mistake was trusting the first test, which ran while the app was also downloading. I also ruled out HTTP/2 combining the connections into one, because both servers answer over HTTP/1.1. **Our best reading** is a cap of roughly 15–60 KB/s in total per account or per IP, which changes from minute to minute. That is unconfirmed. Either way, no number of connections gets around it.
+
+**What found the fix:** if the original file is capped but the stream isn't, download the stream. Before writing any code, I checked whether the stream could become a normal MP4 without `ffmpeg`, which isn't on a stock Mac.
+1. A small parser read the 26 MPEG-TS segments: H.264 video and AAC audio. Their timestamps run on without a break from 1.56 to 242.12 seconds, and every segment has the same video settings. That includes the last 1-second segment, which comes from a different file after an `#EXT-X-DISCONTINUITY` tag.
+2. On macOS 26, `AVURLAsset` opens a joined `.ts` file directly and reports it as playable and exportable.
+3. A passthrough export to MP4 took 9.9 seconds. Every one of the 5,992 video frames decoded without an error.
+
+**Fix:** a new download mode for videos, used by default:
+1. Ask for the HLS playlist (720p, then 480p, then 360p).
+2. Download the segments 4 at a time into a `<name>.parts/` folder. Finished segments survive a stop.
+3. Join them, and repackage with AVFoundation, without re-encoding:
+
+```swift
+let session = AVAssetExportSession(asset: AVURLAsset(url: joinedTS),
+                                   presetName: AVAssetExportPresetPassthrough)!
+try await session.export(to: out, as: .mp4)
+```
+
+4. Check that the MP4's length matches the playlist (within 3 seconds or 2%), then save it as `<name> (480p).mp4`.
+
+If any step can't work (an encrypted stream, segments that aren't MPEG-TS, a failed export), the app falls back to the original file and shows the reason on the row. The quality goes in the file name so the fast version can't be mistaken for the original.
+
+**How it was verified:** a new `fastdl` step in the app's self-test, run on the same file. All 9 checks passed:
+- the fast version finished in **12 seconds**: the segments took 1 second over 4 connections, and the packaging took 9;
+- the result was 8,276,841 bytes, 240 seconds long, with 1 video and 1 audio track, and all 5,992 frames decoded;
+- downloading it again was skipped;
+- switching a running original download to the fast version worked, and the original's `.part` file was kept.
+
+A run of the old download test on the test share (an MP3 and a Live Photo) passed too, so the original path still works.
+
+**The trade-off:** the fast version is Terabox's transcode, not the original. For my account that means at most 480p (720p is refused with errno 130), and 8.3 MB instead of 85 MB. For watching, that's what I was already watching in the app anyway. When the full quality matters, File Asli is still there.
+
+**Small things that cost time:**
+- In zsh, `log show ...` fails with `too many arguments`, because `log` is a zsh built-in. Use `/usr/bin/log`.
+- macOS has no `timeout` command. `perl -e 'alarm 300; exec @ARGV' <command>` does the same job.
+- The new self-test step empties its download folder first, so it refuses to run without a separate test folder. Otherwise a mistake could wipe the user's real downloads.
+
+**Lesson:** when one path is throttled, look for a path the service doesn't throttle, and measure each path before guessing why it's slow.
+
 ## Principles we'd reuse
 
 These are the things to start with next time, instead of starting from zero:
@@ -326,7 +404,9 @@ These are the things to start with next time, instead of starting from zero:
 7. **Build a self-test into the real app.** It caught most of these bugs, and it let the work go on without taking over my computer.
 8. **Be honest about what wasn't tested,** and say it every time.
 9. **A safety check must cost less than the bug it prevents.** Use cheap evidence first.
-10. **Log decisions in the shipped app,** not just in the test harness. The fixes in #11, #13 and #14 all came from reading the real app's log.
+10. **Log decisions in the shipped app,** not just in the test harness. The fixes in #11, #13, #14 and #16 all came from reading the real app's log.
+11. **Look for a second path.** The same content often comes from more than one server. One may be throttled and the other not (#16).
+12. **Write the guess and the prediction down before the test,** and run speed tests with nothing else downloading. That is how the wrong guess in #16 was caught in minutes, not days.
 
 ## What was and wasn't tested
 
@@ -334,16 +414,17 @@ These are the things to start with next time, instead of starting from zero:
 - **On real videos in my library, through logs only:** the hover preview, HLS durations, and the duration check described in #11.
 - **By hand:** I use the app day to day, for browsing shares, video playback, the grid and the library. The self-test can't move the mouse or press keys, so real clicks and hovering were only tried this way.
 - **Version 1.1:** the parallel download was checked byte for byte against a single-connection download and after a forced kill and resume, using the test share. HLS-first playback and the quality fallback were checked in my own use, through the new log. The speed numbers in #13 to #15 come from the macOS log and from the partial download file on my Mac.
+- **Version 1.2:** the fast download, skipping, and switching from an original download were checked by the self-test on a real 85 MB video from my library, with only the stream's structure inspected, never its picture. The old download test passed on the test share. The speed numbers in #16 come from the macOS log, `nettop`, and small Python measurements. Videos whose stream is encrypted or not MPEG-TS weren't available to test, so that fallback has only been checked in code.
 - **Not tested:** a share with an access code (we didn't have one), and logging in with Google inside the app window, which Google may refuse. If that happens, log in with email, or import a `cookie.txt`.
 
 ## Download and install
 
 | | |
 |---|---|
-| **App** | [Terabox-Stream-1.1-macOS.zip](/downloads/Terabox-Stream-1.1-macOS.zip) (2.0 MB) |
+| **App** | [Terabox-Stream-1.2-macOS.zip](/downloads/Terabox-Stream-1.2-macOS.zip) (2.1 MB) |
 | **Requires** | macOS 26 or later, on Apple Silicon or Intel |
-| **SHA-256** | `9b23cceb2d83b3a2f73db05ebd672ae29a105ee55173d839786735ebccf719f5` |
-| **Source** | [Terabox-Stream-1.1-source.zip](/downloads/Terabox-Stream-1.1-source.zip) (0.7 MB), includes `terabox.py` |
+| **SHA-256** | `8c2d1e179b5883fcde53f997b60def5346e8fa7cb1c1aff8d536835a06c59b3c` |
+| **Source** | [Terabox-Stream-1.2-source.zip](/downloads/Terabox-Stream-1.2-source.zip) (0.7 MB), includes `terabox.py` |
 
 1. Unzip the file and drag **Terabox Stream.app** to Applications.
 2. Open it. macOS will refuse, because the app is ad-hoc signed and not notarized by Apple.
