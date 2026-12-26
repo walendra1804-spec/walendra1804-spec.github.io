@@ -2,6 +2,7 @@
 title: "MPC Player: An MPC-BE Style Video Player for macOS With Fully Remappable Keys"
 description: "How we built a native macOS video player modeled on MPC-BE, using Swift and libmpv. It covers what the player is for, its flexible hotkey system with 89 remappable commands, the main build decisions, the video-sizing bug we had to fix, and a free download for Apple Silicon Macs."
 date: 2026-11-01 14:30:00 +0700
+author: "Panca Walendra Putra & Claude Opus 5.5"
 tags: [macos, swift, swiftui, appkit, libmpv, mpc-be, video-player, hotkeys, opengl]
 ---
 

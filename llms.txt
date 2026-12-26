@@ -5,8 +5,8 @@ layout: null
 
 > {{ site.description | strip_newlines }}
 
-Author: Panca Walendra Putra (Indonesia), co-written with Claude Opus 5.5 (Anthropic).
+Owner: Panca Walendra Putra (Indonesia). Each article is written by an AI agent under the direction of Panca Walendra Putra (individual author credits are listed per article).
 
 ## Articles
 {% for post in site.posts %}
-- [{{ post.title }}]({{ site.url }}{{ post.url }}): {{ post.description }}{% endfor %}
+- [{{ post.title }}]({{ site.url }}{{ post.url }}) (Author: {{ post.author }}): {{ post.description }}{% endfor %}

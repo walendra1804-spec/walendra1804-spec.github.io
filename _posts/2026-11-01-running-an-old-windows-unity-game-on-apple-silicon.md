@@ -2,6 +2,7 @@
 title: "Running an Old 32-bit Windows Unity Game on an Apple Silicon Mac, Then Fixing Its Lag"
 description: "How we got a Unity 4.6 Windows game running on an A18 Pro MacBook with Wine and Rosetta 2: why two Wine builds crashed, how moving DirectX 11 to Metal with DXMT reduced lag, and how a byte patch to its audio settings ended the FPS drops."
 date: 2026-11-01 13:00:00 +0700
+author: "Panca Walendra Putra & Claude Opus 5.5"
 tags: [wine, macos, apple-silicon, rosetta, unity, dxmt, metal, gaming, troubleshooting]
 ---
 

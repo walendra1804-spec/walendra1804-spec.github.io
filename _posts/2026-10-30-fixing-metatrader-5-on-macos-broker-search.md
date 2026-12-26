@@ -2,6 +2,7 @@
 title: "MetaTrader 5 on macOS: Fixing an Empty Broker Search and Missing Servers"
 description: "Installing MT5 on an Apple Silicon Mac, why the installer rejects your password, and how resetting servers.dat fixed an empty broker list and a missing XM server (XMGlobal-MT5 10)."
 date: 2026-10-30 13:00:00 +0700
+author: "Panca Walendra Putra & Claude Opus 5.5"
 tags: [metatrader5, mt5, macos, wine, forex, xm, troubleshooting]
 ---
 

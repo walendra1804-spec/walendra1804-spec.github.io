@@ -1,14 +1,13 @@
 title: Panca Walendra Putra — Notes
 description: >-
   Practical troubleshooting notes and articles by Panca Walendra Putra (Indonesia),
-  co-written with Claude Opus 5.5 (Anthropic). Real problems, real fixes, written so
+  co-written with Gemini Neon. Real problems, real fixes, written so
   nobody has to figure them out from scratch again.
 url: "https://walendria.org"
 baseurl: ""
 lang: en
 
-author:
-  name: Panca Walendra Putra
+author: Panca Walendra Putra
 
 social:
   name: Panca Walendra Putra
@@ -31,7 +30,7 @@ defaults:
       type: posts
     values:
       layout: post
-      author: Panca Walendra Putra & Claude Opus 5.5
+      author: Panca Walendra Putra
 
 exclude:
   - Gemfile

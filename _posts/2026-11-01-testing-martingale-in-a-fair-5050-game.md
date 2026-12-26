@@ -2,6 +2,7 @@
 title: "Testing Martingale in a Fair 50/50 Game: A High Win Rate With an Expected Value of Zero"
 description: "A small terminal program for learning probability, extended with the martingale betting strategy. It shows how to split a bankroll across n doubling bets, why every win pays the same profit, and why no betting system can make the expected value of a fair game positive."
 date: 2026-11-01 14:00:00 +0700
+author: "Panca Walendra Putra & Claude Opus 5.5"
 tags: [probability, martingale, expected-value, python, gambling, math, experiment]
 ---
 

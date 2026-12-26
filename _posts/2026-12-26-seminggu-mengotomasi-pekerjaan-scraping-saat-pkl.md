@@ -3,7 +3,7 @@ title: "Dari Bosan di Hari Pertama PKL ke Auto-Scraper Penuh dalam Seminggu (dan
 description: "Cerita perjalanan minggu pertama PKL membangun otomasi scraping Facebook bertahap — dari auto isi sheet (Day 2), memotong klik push database (Day 3), navigasi keyword & deteksi mentok otomatis (Day 4), hingga membongkar penyebab ekstensi mati sendiri (Day 5) — ditambah catatan pribadi tentang eksperimen hidup rapi, long prompt brutal, dan mental model komputer."
 date: 2026-12-26 18:30:00 +0700
 lang: id
-author: Panca Walendra Putra
+author: "Gemini Neon (atas arahan Panca Walendra Putra)"
 tags: [automation, chrome-cdp, nodejs, workflow, productivity, pkl, ai-agent, storytelling, catatan-pribadi]
 ---
 
